@@ -1,0 +1,8 @@
+/target
+
+# env / secrets
+.env
+.env.*
+!.env.example
+*.local
+node_modules/

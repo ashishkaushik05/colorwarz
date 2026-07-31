@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chain Reaction</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='24' cy='32' r='18' fill='%23ff455f'/%3E%3Ccircle cx='40' cy='32' r='18' fill='%234aa8ff' fill-opacity='.9'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101114;
+      --panel: #181a20;
+      --panel-2: #20232b;
+      --line: #343946;
+      --text: #f3f5f8;
+      --muted: #aab0bd;
+      --red: #ff455f;
+      --red-dark: #851e31;
+      --blue: #4aa8ff;
+      --blue-dark: #1d4b83;
+      --empty: #2a2e38;
+      --good: #62d394;
+      --bad: #ffb86b;
+      --shadow: 0 24px 70px rgba(0, 0, 0, .34);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 20% 0%, rgba(255, 69, 95, .16), transparent 30%),
+        radial-gradient(circle at 80% 12%, rgba(74, 168, 255, .16), transparent 28%),
+        linear-gradient(135deg, #101114 0%, #17191f 52%, #11151b 100%);
+      color: var(--text);
+      min-width: 320px;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .app {
+      min-height: 100%;
+      display: grid;
+      grid-template-columns: minmax(270px, 340px) minmax(320px, 680px) minmax(270px, 340px);
+      gap: 22px;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+    }
+
+    .side,
+    .board-shell {
+      background: rgba(24, 26, 32, .88);
+      border: 1px solid rgba(255, 255, 255, .08);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+
+    .side {
+      border-radius: 8px;
+      padding: 18px;
+      align-self: stretch;
+      min-height: 560px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h1,
+    h2,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      font-size: 24px;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      font-size: 13px;
+      line-height: 1;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+
+    .mark {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 auto;
+      position: relative;
+      border-radius: 50%;
+      background: conic-gradient(from 18deg, var(--red), var(--blue), var(--red));
+      box-shadow: 0 0 24px rgba(255, 255, 255, .08);
+    }
+
+    .mark::after {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border-radius: 50%;
+      background: var(--panel);
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat {
+      min-height: 78px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .stat span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .stat strong {
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .player-stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .player {
+      border: 1px solid var(--line);
+      background: linear-gradient(135deg, rgba(255, 255, 255, .04), rgba(255, 255, 255, .015));
+      border-radius: 8px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 14px 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .player.active {
+      border-color: rgba(255, 255, 255, .38);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+    }
+
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+    }
+
+    .dot.red {
+      background: var(--red);
+      box-shadow: 0 0 16px rgba(255, 69, 95, .72);
+    }
+
+    .dot.blue {
+      background: var(--blue);
+      box-shadow: 0 0 16px rgba(74, 168, 255, .72);
+    }
+
+    .player-name {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .player-name strong {
+      font-size: 15px;
+    }
+
+    .player-name span,
+    .player-count {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .icon-button {
+      min-height: 44px;
+      border: 1px solid var(--line);
+      color: var(--text);
+      background: #252934;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-grid;
+      place-items: center;
+      transition: transform .14s ease, border-color .14s ease, background .14s ease;
+    }
+
+    .icon-button:hover:not(:disabled),
+    .icon-button:focus-visible:not(:disabled) {
+      border-color: rgba(255, 255, 255, .46);
+      background: #2e3340;
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .icon-button:disabled {
+      cursor: not-allowed;
+      color: #6e7480;
+      background: #1d2028;
+    }
+
+    .message {
+      border: 1px solid var(--line);
+      background: #151820;
+      border-radius: 8px;
+      padding: 13px;
+      min-height: 68px;
+      color: var(--muted);
+      line-height: 1.4;
+      font-size: 14px;
+    }
+
+    .message strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .board-shell {
+      width: min(92vw, 680px);
+      border-radius: 8px;
+      padding: clamp(14px, 2.8vw, 24px);
+      display: grid;
+      gap: 16px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+    }
+
+    .turn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 12px;
+      background: #20242e;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+
+    .board {
+      width: 100%;
+      aspect-ratio: 1;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: repeat(5, 1fr);
+      gap: clamp(7px, 1.5vw, 12px);
+      padding: clamp(8px, 1.5vw, 12px);
+      border-radius: 8px;
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px),
+        linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px),
+        #11141b;
+      background-size: 20% 20%;
+      border: 1px solid var(--line);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cell {
+      border: 1px solid rgba(255, 255, 255, .1);
+      background: linear-gradient(145deg, #242936, #171b24);
+      border-radius: 8px;
+      cursor: pointer;
+      position: relative;
+      padding: 0;
+      min-width: 0;
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      transition: border-color .16s ease, transform .16s ease, background .16s ease;
+    }
+
+    .cell::before {
+      content: attr(data-coord);
+      position: absolute;
+      top: 8px;
+      left: 9px;
+      font-size: 11px;
+      color: rgba(255, 255, 255, .28);
+      z-index: 2;
+    }
+
+    .cell.legal:hover,
+    .cell.legal:focus-visible {
+      border-color: rgba(255, 255, 255, .5);
+      transform: translateY(-2px);
+      outline: none;
+    }
+
+    .cell.illegal {
+      cursor: not-allowed;
+    }
+
+    .cell.red {
+      background: linear-gradient(145deg, rgba(255, 69, 95, .34), rgba(35, 18, 26, .95));
+      border-color: rgba(255, 69, 95, .44);
+    }
+
+    .cell.blue {
+      background: linear-gradient(145deg, rgba(74, 168, 255, .34), rgba(15, 25, 39, .95));
+      border-color: rgba(74, 168, 255, .44);
+    }
+
+    .cell.changed {
+      animation: pulseCell .34s ease;
+    }
+
+    .orb-wrap {
+      width: 72%;
+      height: 72%;
+      position: relative;
+      display: grid;
+      place-items: center;
+    }
+
+    .orb {
+      position: absolute;
+      width: 33%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 25%, #fff, #ffc8d0 14%, var(--red) 45%, var(--red-dark) 100%);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .28), 0 0 18px rgba(255, 69, 95, .38);
+      transform: translate(-50%, -50%);
+    }
+
+    .blue .orb {
+      background: radial-gradient(circle at 32% 25%, #fff, #c9e6ff 14%, var(--blue) 45%, var(--blue-dark) 100%);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, .28), 0 0 18px rgba(74, 168, 255, .38);
+    }
+
+    .count-1 .orb:nth-child(1) { left: 50%; top: 50%; }
+    .count-2 .orb:nth-child(1) { left: 38%; top: 50%; }
+    .count-2 .orb:nth-child(2) { left: 62%; top: 50%; }
+    .count-3 .orb:nth-child(1) { left: 50%; top: 32%; }
+    .count-3 .orb:nth-child(2) { left: 35%; top: 62%; }
+    .count-3 .orb:nth-child(3) { left: 65%; top: 62%; }
+
+    .cell.bursting .orb-wrap {
+      animation: shake .24s linear infinite;
+    }
+
+    .log {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-list {
+      border: 1px solid var(--line);
+      background: #151820;
+      border-radius: 8px;
+      padding: 8px;
+      overflow: auto;
+      min-height: 180px;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log-entry {
+      border-radius: 6px;
+      background: rgba(255, 255, 255, .045);
+      padding: 9px 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .log-entry strong {
+      color: var(--text);
+    }
+
+    .rules {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.42;
+    }
+
+    .rule-row {
+      display: grid;
+      grid-template-columns: 26px 1fr;
+      gap: 8px;
+      align-items: start;
+    }
+
+    .rule-num {
+      height: 22px;
+      border-radius: 6px;
+      background: #252934;
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .footer-note {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    @keyframes pulseCell {
+      0% { box-shadow: inset 0 0 0 0 rgba(255, 255, 255, .0); }
+      45% { box-shadow: inset 0 0 0 999px rgba(255, 255, 255, .08); }
+      100% { box-shadow: inset 0 0 0 0 rgba(255, 255, 255, .0); }
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0) rotate(0); }
+      25% { transform: translate(1px, -1px) rotate(-2deg); }
+      50% { transform: translate(-1px, 1px) rotate(2deg); }
+      75% { transform: translate(1px, 1px) rotate(-1deg); }
+    }
+
+    @media (max-width: 1120px) {
+      .app {
+        grid-template-columns: minmax(280px, 680px);
+        align-items: start;
+      }
+
+      .side {
+        min-height: 0;
+      }
+
+      .side.rules-side {
+        order: 3;
+      }
+
+      .board-shell {
+        order: 2;
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 620px) {
+      .app {
+        padding: 12px;
+        gap: 12px;
+      }
+
+      .side,
+      .board-shell {
+        padding: 12px;
+      }
+
+      .brand {
+        align-items: flex-start;
+      }
+
+      h1 {
+        font-size: 21px;
+      }
+
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .turn-pill {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .cell::before {
+        display: none;
+      }
+
+      .stat-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="side">
+      <div class="brand">
+        <div>
+          <h1>Chain Reaction</h1>
+          <h2>Leaky-4 duel</h2>
+        </div>
+        <div class="mark" aria-hidden="true"></div>
+      </div>
+
+      <section class="player-stack" aria-label="Players">
+        <article class="player active" id="player-red">
+          <span class="dot red" aria-hidden="true"></span>
+          <span class="player-name">
+            <strong>Red</strong>
+            <span>First move</span>
+          </span>
+          <span class="player-count" id="red-count">3</span>
+        </article>
+        <article class="player" id="player-blue">
+          <span class="dot blue" aria-hidden="true"></span>
+          <span class="player-name">
+            <strong>Blue</strong>
+            <span>Second move</span>
+          </span>
+          <span class="player-count" id="blue-count">3</span>
+        </article>
+      </section>
+
+      <section class="stat-grid" aria-label="Game stats">
+        <div class="stat">
+          <span>Turn</span>
+          <strong id="turn-number">1</strong>
+        </div>
+        <div class="stat">
+          <span>Moves</span>
+          <strong id="move-count">0</strong>
+        </div>
+        <div class="stat">
+          <span>Leaks</span>
+          <strong id="leak-count">0</strong>
+        </div>
+        <div class="stat">
+          <span>Bursts</span>
+          <strong id="burst-count">0</strong>
+        </div>
+      </section>
+
+      <section class="controls" aria-label="Controls">
+        <button class="icon-button" id="reset-button" type="button" title="Reset" aria-label="Reset">Reset</button>
+        <button class="icon-button" id="undo-button" type="button" title="Undo" aria-label="Undo" disabled>Undo</button>
+        <button class="icon-button" id="swap-button" type="button" title="Swap names" aria-label="Swap names">Swap</button>
+      </section>
+
+      <div class="message" id="message" role="status" aria-live="polite"></div>
+    </aside>
+
+    <section class="board-shell" aria-label="Game board">
+      <div class="topbar">
+        <h2>Board</h2>
+        <div class="turn-pill" id="turn-pill">
+          <span class="dot red" aria-hidden="true"></span>
+          <strong>Red to move</strong>
+        </div>
+      </div>
+      <div class="board" id="board" aria-label="5 by 5 Chain Reaction board"></div>
+    </section>
+
+    <aside class="side rules-side">
+      <h2>Rules</h2>
+      <section class="rules">
+        <div class="rule-row"><span class="rule-num">1</span><p>Place one ball only on a cell you own.</p></div>
+        <div class="rule-row"><span class="rule-num">2</span><p>Every cell bursts at four balls.</p></div>
+        <div class="rule-row"><span class="rule-num">3</span><p>Border spill is removed from play.</p></div>
+        <div class="rule-row"><span class="rule-num">4</span><p>Cells touched by your chain become yours.</p></div>
+        <div class="rule-row"><span class="rule-num">5</span><p>After both players move, zero balls loses.</p></div>
+      </section>
+
+      <section class="log">
+        <h2>Move log</h2>
+        <div class="log-list" id="log-list" aria-live="polite"></div>
+      </section>
+
+      <p class="footer-note">Initial position: Red 3 at (1,1), Blue 3 at (3,3). Rows and columns are indexed 0-4.</p>
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const SIZE = 5;
+      const THRESHOLD = 4;
+      const PLAYERS = {
+        red: { id: "red", label: "Red", next: "blue" },
+        blue: { id: "blue", label: "Blue", next: "red" }
+      };
+
+      const boardElement = document.querySelector("#board");
+      const messageElement = document.querySelector("#message");
+      const turnPillElement = document.querySelector("#turn-pill");
+      const redPanel = document.querySelector("#player-red");
+      const bluePanel = document.querySelector("#player-blue");
+      const redCountElement = document.querySelector("#red-count");
+      const blueCountElement = document.querySelector("#blue-count");
+      const turnNumberElement = document.querySelector("#turn-number");
+      const moveCountElement = document.querySelector("#move-count");
+      const leakCountElement = document.querySelector("#leak-count");
+      const burstCountElement = document.querySelector("#burst-count");
+      const logElement = document.querySelector("#log-list");
+      const resetButton = document.querySelector("#reset-button");
+      const undoButton = document.querySelector("#undo-button");
+      const swapButton = document.querySelector("#swap-button");
+
+      const cells = [];
+      let state = createInitialState();
+      let history = [];
+
+      function createCell(count = 0, owner = null) {
+        return { count, owner };
+      }
+
+      function createBoard() {
+        return Array.from({ length: SIZE }, () => (
+          Array.from({ length: SIZE }, () => createCell())
+        ));
+      }
+
+      function cloneBoard(board) {
+        return board.map(row => row.map(cell => createCell(cell.count, cell.owner)));
+      }
+
+      function createInitialState() {
+        const board = createBoard();
+        board[1][1] = createCell(3, "red");
+        board[3][3] = createCell(3, "blue");
+
+        return {
+          board,
+          current: "red",
+          moves: 0,
+          turnCounts: { red: 0, blue: 0 },
+          leaks: 0,
+          bursts: 0,
+          winner: null,
+          finished: false,
+          log: ["Starting position set."]
+        };
+      }
+
+      function cloneState(source) {
+        return {
+          board: cloneBoard(source.board),
+          current: source.current,
+          moves: source.moves,
+          turnCounts: { ...source.turnCounts },
+          leaks: source.leaks,
+          bursts: source.bursts,
+          winner: source.winner,
+          finished: source.finished,
+          log: [...source.log]
+        };
+      }
+
+      function inBounds(row, col) {
+        return row >= 0 && row < SIZE && col >= 0 && col < SIZE;
+      }
+
+      function countBalls(board) {
+        const totals = { red: 0, blue: 0 };
+        for (const row of board) {
+          for (const cell of row) {
+            if (cell.owner) totals[cell.owner] += cell.count;
+          }
+        }
+        return totals;
+      }
+
+      function normalizeZeroOwners(board) {
+        for (const row of board) {
+          for (const cell of row) {
+            if (cell.count === 0) cell.owner = null;
+          }
+        }
+      }
+
+      function resolveMove(source, row, col) {
+        if (source.finished) {
+          return { ok: false, reason: "Game is finished." };
+        }
+
+        if (!inBounds(row, col)) {
+          return { ok: false, reason: "Cell is outside the board." };
+        }
+
+        const target = source.board[row][col];
+        if (target.owner !== source.current) {
+          return { ok: false, reason: "Choose a cell you own." };
+        }
+
+        const next = cloneState(source);
+        const changed = new Set([`${row},${col}`]);
+        const queue = [];
+        const queued = new Set();
+        const addQueue = (r, c) => {
+          const key = `${r},${c}`;
+          if (!queued.has(key)) {
+            queue.push([r, c]);
+            queued.add(key);
+          }
+        };
+
+        next.board[row][col].count += 1;
+        next.board[row][col].owner = source.current;
+        if (next.board[row][col].count >= THRESHOLD) addQueue(row, col);
+
+        let leaksThisMove = 0;
+        let burstsThisMove = 0;
+        const burstTrail = [];
+        const directions = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+        while (queue.length) {
+          const [r, c] = queue.shift();
+          queued.delete(`${r},${c}`);
+          const cell = next.board[r][c];
+          if (cell.count < THRESHOLD) continue;
+
+          cell.count -= THRESHOLD;
+          cell.owner = cell.count > 0 ? source.current : null;
+          changed.add(`${r},${c}`);
+          burstsThisMove += 1;
+          burstTrail.push(`${r},${c}`);
+
+          for (const [dr, dc] of directions) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (!inBounds(nr, nc)) {
+              leaksThisMove += 1;
+              continue;
+            }
+
+            const neighbor = next.board[nr][nc];
+            neighbor.count += 1;
+            neighbor.owner = source.current;
+            changed.add(`${nr},${nc}`);
+            if (neighbor.count >= THRESHOLD) addQueue(nr, nc);
+          }
+        }
+
+        normalizeZeroOwners(next.board);
+        next.moves += 1;
+        next.turnCounts[source.current] += 1;
+        next.leaks += leaksThisMove;
+        next.bursts += burstsThisMove;
+
+        const totals = countBalls(next.board);
+        const bothMoved = next.turnCounts.red > 0 && next.turnCounts.blue > 0;
+        if (bothMoved && totals.red === 0) {
+          next.finished = true;
+          next.winner = "blue";
+        } else if (bothMoved && totals.blue === 0) {
+          next.finished = true;
+          next.winner = "red";
+        } else {
+          next.current = PLAYERS[source.current].next;
+        }
+
+        const summary = createMoveSummary(source.current, row, col, burstsThisMove, leaksThisMove, next.winner);
+        next.log = [summary, ...next.log].slice(0, 18);
+
+        return {
+          ok: true,
+          state: next,
+          changed: Array.from(changed),
+          bursts: burstTrail
+        };
+      }
+
+      function createMoveSummary(player, row, col, bursts, leaks, winner) {
+        const label = PLAYERS[player].label;
+        const pieces = [`${label} played (${row},${col})`];
+        if (bursts) pieces.push(`${bursts} burst${bursts === 1 ? "" : "s"}`);
+        if (leaks) pieces.push(`${leaks} leak${leaks === 1 ? "" : "s"}`);
+        if (winner) pieces.push(`${PLAYERS[winner].label} wins`);
+        return pieces.join(" - ");
+      }
+
+      function buildBoard() {
+        boardElement.innerHTML = "";
+        cells.length = 0;
+        for (let row = 0; row < SIZE; row += 1) {
+          cells[row] = [];
+          for (let col = 0; col < SIZE; col += 1) {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "cell";
+            button.dataset.row = String(row);
+            button.dataset.col = String(col);
+            button.dataset.coord = `${row},${col}`;
+            button.setAttribute("aria-label", `Cell ${row},${col}`);
+            button.addEventListener("click", () => handleCellClick(row, col));
+            boardElement.appendChild(button);
+            cells[row][col] = button;
+          }
+        }
+      }
+
+      function render(changed = [], burstCells = []) {
+        const totals = countBalls(state.board);
+        const changedSet = new Set(changed);
+        const burstSet = new Set(burstCells);
+
+        for (let row = 0; row < SIZE; row += 1) {
+          for (let col = 0; col < SIZE; col += 1) {
+            const cellState = state.board[row][col];
+            const element = cells[row][col];
+            const countClass = cellState.count > 0 ? `count-${Math.min(cellState.count, 3)}` : "";
+            const legal = !state.finished && cellState.owner === state.current;
+            const classNames = ["cell"];
+            if (cellState.owner) classNames.push(cellState.owner);
+            if (countClass) classNames.push(countClass);
+            if (legal) classNames.push("legal");
+            else classNames.push("illegal");
+            if (changedSet.has(`${row},${col}`)) classNames.push("changed");
+            if (burstSet.has(`${row},${col}`)) classNames.push("bursting");
+            element.className = classNames.join(" ");
+            element.disabled = state.finished;
+            element.setAttribute("aria-label", describeCell(row, col, cellState, legal));
+            element.innerHTML = renderOrbs(cellState.count);
+          }
+        }
+
+        redCountElement.textContent = String(totals.red);
+        blueCountElement.textContent = String(totals.blue);
+        turnNumberElement.textContent = String(state.finished ? state.moves : state.moves + 1);
+        moveCountElement.textContent = String(state.moves);
+        leakCountElement.textContent = String(state.leaks);
+        burstCountElement.textContent = String(state.bursts);
+        undoButton.disabled = history.length === 0;
+
+        redPanel.classList.toggle("active", !state.finished && state.current === "red");
+        bluePanel.classList.toggle("active", !state.finished && state.current === "blue");
+
+        renderTurnPill();
+        renderMessage(totals);
+        renderLog();
+
+        if (changed.length || burstCells.length) {
+          window.setTimeout(() => {
+            for (const key of [...changedSet, ...burstSet]) {
+              const [r, c] = key.split(",").map(Number);
+              cells[r][c].classList.remove("changed", "bursting");
+            }
+          }, 420);
+        }
+      }
+
+      function renderOrbs(count) {
+        if (count <= 0) return "";
+        const visible = Math.min(count, 3);
+        let html = "<span class=\"orb-wrap\" aria-hidden=\"true\">";
+        for (let index = 0; index < visible; index += 1) {
+          html += "<span class=\"orb\"></span>";
+        }
+        html += "</span>";
+        return html;
+      }
+
+      function describeCell(row, col, cell, legal) {
+        const owner = cell.owner ? PLAYERS[cell.owner].label : "empty";
+        const balls = `${cell.count} ball${cell.count === 1 ? "" : "s"}`;
+        const suffix = legal ? ", legal move" : "";
+        return `Cell ${row},${col}, ${owner}, ${balls}${suffix}`;
+      }
+
+      function renderTurnPill() {
+        const dotClass = state.winner || state.current;
+        const label = state.finished
+          ? `${PLAYERS[state.winner].label} wins`
+          : `${PLAYERS[state.current].label} to move`;
+        turnPillElement.innerHTML = `<span class="dot ${dotClass}" aria-hidden="true"></span><strong>${label}</strong>`;
+      }
+
+      function renderMessage(totals) {
+        if (state.finished) {
+          messageElement.innerHTML = `<strong>${PLAYERS[state.winner].label} wins.</strong>&nbsp;Final material: Red ${totals.red}, Blue ${totals.blue}.`;
+          return;
+        }
+
+        const current = PLAYERS[state.current].label;
+        messageElement.innerHTML = `<strong>${current}</strong>&nbsp;must play one owned cell. Material: Red ${totals.red}, Blue ${totals.blue}.`;
+      }
+
+      function renderLog() {
+        logElement.innerHTML = "";
+        for (const entry of state.log) {
+          const item = document.createElement("div");
+          item.className = "log-entry";
+          item.textContent = entry;
+          logElement.appendChild(item);
+        }
+      }
+
+      function handleCellClick(row, col) {
+        const result = resolveMove(state, row, col);
+        if (!result.ok) {
+          messageElement.innerHTML = `<strong>Move rejected.</strong>&nbsp;${result.reason}`;
+          cells[row][col].animate(
+            [
+              { transform: "translateX(0)" },
+              { transform: "translateX(-5px)" },
+              { transform: "translateX(5px)" },
+              { transform: "translateX(0)" }
+            ],
+            { duration: 180, easing: "ease-out" }
+          );
+          return;
+        }
+
+        history.push(cloneState(state));
+        state = result.state;
+        render(result.changed, result.bursts);
+      }
+
+      resetButton.addEventListener("click", () => {
+        state = createInitialState();
+        history = [];
+        render();
+      });
+
+      undoButton.addEventListener("click", () => {
+        const previous = history.pop();
+        if (!previous) return;
+        state = previous;
+        render();
+      });
+
+      swapButton.addEventListener("click", () => {
+        const redName = redPanel.querySelector("strong");
+        const blueName = bluePanel.querySelector("strong");
+        const tmp = redName.textContent;
+        redName.textContent = blueName.textContent;
+        blueName.textContent = tmp;
+      });
+
+      buildBoard();
+      render();
+
+      window.chainReaction = {
+        SIZE,
+        THRESHOLD,
+        createInitialState,
+        resolveMove,
+        countBalls
+      };
+    })();
+  </script>
+</body>
+</html>
